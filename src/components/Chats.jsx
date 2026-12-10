@@ -7,6 +7,7 @@ import Avatar from "./Avatar";
 
 const Chats = ({ onlineUsers = new Set() }) => {
   const [chats, setChats] = useState({});
+  const [clock, setClock] = useState(Date.now());
 
   const { currentUser } = useContext(AuthContext);
   const { dispatch } = useContext(ChatContext);
@@ -31,6 +32,7 @@ const Chats = ({ onlineUsers = new Set() }) => {
           userInfo: value,
           date: rawChats[`${chatId}.date`] || 0,
           lastMessage: rawChats[`${chatId}.lastMessage`] || null,
+          typingAt: rawChats[`${chatId}.typingAt`] || 0,
         };
       });
       setChats(validChats);
@@ -39,6 +41,11 @@ const Chats = ({ onlineUsers = new Set() }) => {
       setChats({});
     });
   }, [currentUser?.uid]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const handleSelect = (chatId, chat) => {
     dispatch({ type: "OPEN_CHAT", payload: { chatId, user: chat.userInfo, isRandom: Boolean(chat.isRandom) } });
@@ -57,7 +64,11 @@ const Chats = ({ onlineUsers = new Set() }) => {
             <Avatar src={chat[1].userInfo.photoURL || ""} name={chat[1].userInfo.displayName || "User"} />
             <div className="userChatInfo">
               <span className="userChatName">{chat[1].userInfo.displayName || "Unknown user"}{onlineUsers.has(chat[1].userInfo.uid) && <span className="onlineDot" role="img" aria-label="Online" title="Online" />}</span>
-              <p>{chat[1].lastMessage?.text || "Start a conversation"}</p>
+              <p className={typeof chat[1].typingAt === "number" && chat[1].typingAt > 0 && clock - chat[1].typingAt < 6000 ? "chatTypingPreview" : ""}>
+                {typeof chat[1].typingAt === "number" && chat[1].typingAt > 0 && clock - chat[1].typingAt < 6000
+                  ? "typing…"
+                  : chat[1].lastMessage?.text || "Start a conversation"}
+              </p>
             </div>
           </div>
         ))}

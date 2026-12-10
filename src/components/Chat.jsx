@@ -33,10 +33,9 @@ const Chat = ({ onlineUsers = new Set() }) => {
     <div className="chatInfo">
       {data.chatId && <button className="mobileBack" type="button" onClick={() => dispatch({ type: "CLOSE_CHAT" })} aria-label="Back to chats">‹</button>}
       <span className="activeChatName">{data.user?.displayName || "Your messages"}{data.user?.uid && onlineUsers.has(data.user.uid) && <span className="onlineDot" role="img" aria-label="Online" title="Online" />}</span>
-      {otherUserTyping && <span className="typingIndicator" aria-live="polite">typing…</span>}
       
     </div>
-    {data.chatId ? <><Messages key={data.chatId}/><Input/></> : <div className="emptyChat"><div className="emptyChatIcon">✦</div><h2>Make a new connection</h2><p>Choose someone from your chats, or start a random text chat and meet someone new.</p></div>}
+    {data.chatId ? <><Messages key={data.chatId} typing={otherUserTyping} typingName={data.user?.displayName}/><Input/></> : <div className="emptyChat"><div className="emptyChatIcon">✦</div><h2>Make a new connection</h2><p>Choose someone from your chats, or start a random text chat and meet someone new.</p></div>}
   </div>
   );
 

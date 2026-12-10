@@ -24,10 +24,13 @@ const Input = () => {
     typingInterval.current = null;
     if (!isTyping.current || !chatId || !userId) return;
     isTyping.current = false;
-    updateDoc(doc(db, "chats", chatId), { [`typing.${userId}`]: 0 }).catch((error) => {
+    Promise.all([
+      updateDoc(doc(db, "chats", chatId), { [`typing.${userId}`]: 0 }),
+      setDoc(doc(db, "userChats", data.user?.uid), { [chatId]: { typingAt: 0 } }, { merge: true }),
+    ]).catch((error) => {
       console.error("Could not clear typing status:", error);
     });
-  }, [data.chatId, currentUser?.uid]);
+  }, [data.chatId, data.user?.uid, currentUser?.uid]);
 
   useEffect(() => () => stopTyping(data.chatId, currentUser?.uid), [data.chatId, currentUser?.uid, stopTyping]);
 
@@ -39,9 +42,13 @@ const Input = () => {
     }
     if (!isTyping.current && data.chatId && currentUser?.uid) {
       isTyping.current = true;
-      const sendHeartbeat = () => updateDoc(doc(db, "chats", data.chatId), {
-        [`typing.${currentUser.uid}`]: Date.now(),
-      }).catch((error) => console.error("Could not update typing status:", error));
+      const sendHeartbeat = () => {
+        const typingAt = Date.now();
+        Promise.all([
+          updateDoc(doc(db, "chats", data.chatId), { [`typing.${currentUser.uid}`]: typingAt }),
+          setDoc(doc(db, "userChats", data.user.uid), { [data.chatId]: { typingAt } }, { merge: true }),
+        ]).catch((error) => console.error("Could not update typing status:", error));
+      };
       sendHeartbeat();
       typingInterval.current = window.setInterval(sendHeartbeat, 3000);
     }
