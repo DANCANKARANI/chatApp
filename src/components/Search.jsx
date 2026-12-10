@@ -4,22 +4,27 @@ import {
   query,
   where,
   getDocs,
-  setDoc,
   doc,
-  updateDoc,
   serverTimestamp,
   getDoc,
+  writeBatch,
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { AuthContext } from "../context/AuthContext";
+import { ChatContext } from "../context/ChatContext";
+import Avatar from "./Avatar";
 const Search = () => {
   const [username, setUsername] = useState("");
   const [user, setUser] = useState(null);
   const [err, setErr] = useState(false);
 
   const { currentUser } = useContext(AuthContext);
+  const { dispatch } = useContext(ChatContext);
 
   const handleSearch = async () => {
+    setErr(false);
+    setUser(null);
+    if (!username.trim()) return;
     const q = query(
       collection(db, "users"),
       where("displayName", "==", username)
@@ -27,9 +32,9 @@ const Search = () => {
 
     try {
       const querySnapshot = await getDocs(q);
-      querySnapshot.forEach((doc) => {
-        setUser(doc.data());
-      });
+      const match = querySnapshot.docs.find((userDoc) => userDoc.id !== currentUser.uid);
+      if (match) setUser(match.data());
+      else setErr(true);
     } catch (err) {
       setErr(true);
     }
@@ -48,30 +53,37 @@ const Search = () => {
     try {
       const res = await getDoc(doc(db, "chats", combinedId));
 
+      const batch = writeBatch(db);
       if (!res.exists()) {
-        //create a chat in chats collection
-        await setDoc(doc(db, "chats", combinedId), { messages: [] });
-
-        //create user chats
-        await updateDoc(doc(db, "userChats", currentUser.uid), {
-          [combinedId + ".userInfo"]: {
+        batch.set(doc(db, "chats", combinedId), { messages: [] });
+      }
+      // Store a nested chat map. Dotted keys in set() are literal field names,
+      // unlike dotted paths passed to update(). Also repair metadata for old chats.
+      batch.set(doc(db, "userChats", currentUser.uid), {
+        [combinedId]: {
+          userInfo: {
             uid: user.uid,
             displayName: user.displayName,
             photoURL: user.photoURL,
           },
-          [combinedId + ".date"]: serverTimestamp(),
-        });
-
-        await updateDoc(doc(db, "userChats", user.uid), {
-          [combinedId + ".userInfo"]: {
+          date: serverTimestamp(),
+        },
+      }, { merge: true });
+      batch.set(doc(db, "userChats", user.uid), {
+        [combinedId]: {
+          userInfo: {
             uid: currentUser.uid,
             displayName: currentUser.displayName,
             photoURL: currentUser.photoURL,
           },
-          [combinedId + ".date"]: serverTimestamp(),
-        });
-      }
-    } catch (err) {}
+          date: serverTimestamp(),
+        },
+      }, { merge: true });
+      await batch.commit();
+      dispatch({ type: "CHANGE_USER", payload: user });
+    } catch (err) {
+      setErr(true);
+    }
 
     setUser(null);
     setUsername("")
@@ -90,7 +102,7 @@ const Search = () => {
       {err && <span>User not found!</span>}
       {user && (
         <div className="userChat" onClick={handleSelect}>
-          <img src={user.photoURL} alt="" />
+          <Avatar src={user.photoURL} name={user.displayName} />
           <div className="userChatInfo">
             <span>{user.displayName}</span>
           </div>

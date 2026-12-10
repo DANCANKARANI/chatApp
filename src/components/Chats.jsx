@@ -3,46 +3,61 @@ import { AuthContext } from "../context/AuthContext";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase";
 import { ChatContext } from "../context/ChatContext";
+import Avatar from "./Avatar";
 
-const Chats = () => {
+const Chats = ({ onlineUsers = new Set() }) => {
   const [chats, setChats] = useState({});
 
   const { currentUser } = useContext(AuthContext);
   const { dispatch } = useContext(ChatContext);
 
   useEffect(() => {
-    const getChats = () => {
-      const unsub = onSnapshot(doc(db, "userChats", currentUser.uid), (doc) => {
-        setChats(doc.data() || {});
+    if (!currentUser?.uid) return undefined;
+    return onSnapshot(doc(db, "userChats", currentUser.uid), (snapshot) => {
+      const rawChats = snapshot.data() || {};
+      // Read the correct nested format and tolerate records made by older builds,
+      // which saved dotted field names as literal keys with set().
+      const entries = Object.entries(rawChats);
+      const validChats = Object.fromEntries(entries.filter(([, chat]) => (
+        chat && typeof chat === "object" &&
+        chat.userInfo && typeof chat.userInfo === "object" &&
+        typeof chat.userInfo.uid === "string"
+      )));
+      entries.forEach(([key, value]) => {
+        if (!key.endsWith(".userInfo") || !value || typeof value.uid !== "string") return;
+        const chatId = key.slice(0, -".userInfo".length);
+        if (validChats[chatId]) return;
+        validChats[chatId] = {
+          userInfo: value,
+          date: rawChats[`${chatId}.date`] || 0,
+          lastMessage: rawChats[`${chatId}.lastMessage`] || null,
+        };
       });
+      setChats(validChats);
+    }, (error) => {
+      console.error("Could not load chats:", error);
+      setChats({});
+    });
+  }, [currentUser?.uid]);
 
-      return () => {
-        unsub();
-      };
-    };
-    if (currentUser.uid) {
-      getChats();
-    }
-  }, [currentUser.uid]);
-
-  const handleSelect = (u) => {
-    dispatch({ type: "CHANGE_USER", payload: u });
+  const handleSelect = (chatId, chat) => {
+    dispatch({ type: "OPEN_CHAT", payload: { chatId, user: chat.userInfo, isRandom: Boolean(chat.isRandom) } });
   };
 
   return (
     <div className="chats">
       {Object.entries(chats)
-        ?.sort((a, b) => b[1].date - a[1].date)
+        .sort((a, b) => (b[1].date?.toMillis?.() || b[1].date || 0) - (a[1].date?.toMillis?.() || a[1].date || 0))
         .map((chat) => (
           <div
             className="userChat"
             key={chat[0]}
-            onClick={() => handleSelect(chat[1].userInfo)}
+            onClick={() => handleSelect(chat[0], chat[1])}
           >
-            <img src={chat[1].userInfo.photoURL} alt="" />
+            <Avatar src={chat[1].userInfo.photoURL || ""} name={chat[1].userInfo.displayName || "User"} />
             <div className="userChatInfo">
-              <span>{chat[1].userInfo.displayName}</span>
-              <p>{chat[1].lastMessage?.text}</p>
+              <span className="userChatName">{chat[1].userInfo.displayName || "Unknown user"}{onlineUsers.has(chat[1].userInfo.uid) && <span className="onlineDot" role="img" aria-label="Online" title="Online" />}</span>
+              <p>{chat[1].lastMessage?.text || "Start a conversation"}</p>
             </div>
           </div>
         ))}

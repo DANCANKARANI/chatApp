@@ -9,10 +9,7 @@ import {
   
   export const ChatContextProvider = ({ children }) => {
     const { currentUser } = useContext(AuthContext);
-    const INITIAL_STATE = {
-      chatId: "null",
-      user: {},
-    };
+    const INITIAL_STATE = { chatId: null, user: null, isRandom: false };
   
     const chatReducer = (state, action) => {
       switch (action.type) {
@@ -23,7 +20,12 @@ import {
               currentUser.uid > action.payload.uid
                 ? currentUser.uid + action.payload.uid
                 : action.payload.uid + currentUser.uid,
+                isRandom: false,
           };
+                case "OPEN_CHAT":
+                  return { user: action.payload.user, chatId: action.payload.chatId, isRandom: Boolean(action.payload.isRandom) };
+        case "CLOSE_CHAT":
+          return INITIAL_STATE;
   
         default:
           return state;

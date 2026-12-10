@@ -2,7 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import { AuthContextProvider } from './context/AuthContext.jsx'
-import { ChatContext, ChatContextProvider} from './context/ChatContext.jsx'
+import { ChatContextProvider} from './context/ChatContext.jsx'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
 
@@ -15,3 +15,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
 
     </AuthContextProvider>
 );
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/service-worker.js').catch((error) => {
+      console.error('Service worker registration failed:', error);
+    });
+  });
+}

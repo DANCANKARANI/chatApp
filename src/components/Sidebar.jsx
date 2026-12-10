@@ -2,13 +2,15 @@ import React from "react";
 import Navbar from "./Navbar"
 import Search from "./Search"
 import Chats from "./Chats"
+import RandomMatch from "./RandomMatch"
 
-const Sidebar = () => {
+const Sidebar = ({ onlineUsers, onlineCount }) => {
   return (
     <div className="sidebar">
-      <Navbar />
+      <Navbar onlineCount={onlineCount} />
       <Search/>
-      <Chats/>
+      <RandomMatch />
+      <Chats onlineUsers={onlineUsers}/>
     </div>
   );
 };

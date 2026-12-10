@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Pentabyte Chat",
+  "short_name": "Pentabyte",
+  "description": "Private conversations and new connections.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#a7bcff",
+  "theme_color": "#a7bcff",
+  "icons": [
+    { "src": "/chat-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
